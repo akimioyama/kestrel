@@ -18,7 +18,7 @@ func NewRouter(handlers map[messages.MessageType]Handler) *Router {
 }
 
 // Handle перенаправляет запрос нужному обработчику
-func (router *Router) Handle(request requests.Request) responses.Response {
+func (router *Router) Handle(request requests.Request) responses.Response { // [TODO] прокидывать сессию/инфу о сессии? чтобы можно было узнать кто подписался. Возможно задача подписок как раз.
 	handler, ok := router.handlers[request.Type()]
 
 	if !ok {
