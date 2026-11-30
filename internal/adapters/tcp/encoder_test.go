@@ -2,11 +2,8 @@ package tcp
 
 import (
 	"bytes"
-	"encoding/binary"
 	"errors"
-	"kestrel/internal/core/broker/models/messages"
 	"kestrel/internal/core/broker/models/messages/responses"
-	"slices"
 	"testing"
 )
 
@@ -17,42 +14,41 @@ type encoderTestCase struct {
 	expected    []byte
 }
 
-// field собирает одно поле Header: [ FieldID | FieldLength (2 байта) | Value ].
-func field(id uint8, value []byte) []byte {
-	result := []byte{id}
-	result = binary.BigEndian.AppendUint16(result, uint16(len(value)))
-	return append(result, value...)
-}
+func TestEncoder(test *testing.T) {
+	// Тип фрейма. Encoder Type не проверяет, а просто пишет его в 4-й байт,
+	// поэтому значение любое — берём одно на все кейсы.
+	frameType := uint8(123)
 
-// frameBytes собирает весь фрейм: [ Magic | Version | Type | Length | HeaderLength | поля | Payload ].
-func frameBytes(frameType uint8, fields []byte, payload []byte) []byte {
-	result := binary.BigEndian.AppendUint16(nil, magicCode)
-	result = append(result, versionCode, frameType)
-	result = binary.BigEndian.AppendUint32(result, uint32(headerLengthSize+len(fields)+len(payload)))
-	result = binary.BigEndian.AppendUint32(result, uint32(len(fields)))
-	result = append(result, fields...)
-	return append(result, payload...)
-}
-
-func TestEncod(test *testing.T) {
 	testCases := []encoderTestCase{
 		{
-			"Can encod create topic ok correctly",
+			"Can encode frame without header and payload",
+			// Header пустой: HeaderLength = 0, Length = 4 (только поле HeaderLength).
+			Frame{Type: frameType},
+			nil,
+			buildFrame(
+				test,
+				frameType,
+				nil,
+				nil),
+		},
+		{
+			"Can encode correlation id",
 			Frame{
-				Type:   uint8(messages.TypeCreateTopicOk),
+				Type:   frameType,
 				Header: Header{CorrelationID: new(uint64(123))},
 			},
 			nil,
-			frameBytes(
-				uint8(messages.TypeCreateTopicOk),
-				field(fieldCorrelationID, binary.BigEndian.AppendUint64(nil, 123)),
-				nil,
-			),
+			buildFrame(
+				test,
+				frameType,
+				buildHeader(
+					correlationIDField(123)),
+				nil),
 		},
 		{
-			"Can encod failure correctly",
+			"Can encode error fields",
 			Frame{
-				Type: uint8(messages.TypeError),
+				Type: frameType,
 				Header: Header{
 					CorrelationID: new(uint64(123)),
 					ErrorCode:     new(uint8(responses.CodeTopicExists)),
@@ -60,21 +56,47 @@ func TestEncod(test *testing.T) {
 				},
 			},
 			nil,
-			frameBytes(
-				uint8(messages.TypeError),
+			buildFrame(
+				test,
+				frameType,
 				// Поля в том же порядке, в котором их пишет Encoder.
-				slices.Concat(
-					field(fieldCorrelationID, binary.BigEndian.AppendUint64(nil, 123)),
-					field(fieldErrorCode, []byte{uint8(responses.CodeTopicExists)}),
-					field(fieldErrorMessage, []byte("error")),
-				),
-				nil,
-			),
+				buildHeader(
+					correlationIDField(123),
+					errorCodeField(uint8(responses.CodeTopicExists)),
+					errorMessageField("error")),
+				nil),
 		},
 		{
-			"Can not encod failure correctly if error code is undefined",
+			"Can encode all fields in order with payload",
 			Frame{
-				Type: uint8(messages.TypeError),
+				Type: frameType,
+				Header: Header{
+					Topic:         new("orders"),
+					CorrelationID: new(uint64(123)),
+					Key:           []byte("key"),
+					ErrorCode:     new(uint8(responses.CodeTopicExists)),
+					ErrorMessage:  new("error"),
+					MessageID:     new(uint64(456)),
+				},
+				Payload: []byte("payload"),
+			},
+			nil,
+			buildFrame(
+				test,
+				frameType,
+				buildHeader(
+					correlationIDField(123),
+					topicField("orders"),
+					keyField([]byte("key")),
+					messageIDField(456),
+					errorCodeField(uint8(responses.CodeTopicExists)),
+					errorMessageField("error")),
+				[]byte("payload")),
+		},
+		{
+			"Can not encode if error message is set without error code",
+			Frame{
+				Type: frameType,
 				Header: Header{
 					CorrelationID: new(uint64(123)),
 					ErrorMessage:  new("error"),
@@ -84,9 +106,9 @@ func TestEncod(test *testing.T) {
 			nil,
 		},
 		{
-			"Can not encod failure correctly if error message is undefined",
+			"Can not encode if error code is set without error message",
 			Frame{
-				Type: uint8(messages.TypeError),
+				Type: frameType,
 				Header: Header{
 					CorrelationID: new(uint64(123)),
 					ErrorCode:     new(uint8(responses.CodeTopicExists)),
@@ -107,7 +129,7 @@ func TestEncod(test *testing.T) {
 
 			// Assert
 			if !errors.Is(err, tc.expectedErr) {
-				t.Errorf("Encode(%+v) error = %v, expected %v", tc.input, err, tc.expectedErr)
+				t.Errorf("Encode() error = %v, expected %v", err, tc.expectedErr)
 			}
 			if !bytes.Equal(result, tc.expected) {
 				t.Errorf("Encode() = % x, expected % x", result, tc.expected)
