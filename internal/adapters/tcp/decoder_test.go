@@ -234,13 +234,15 @@ func TestDecoder(test *testing.T) {
 		},
 	}
 
+	decoder := &Decoder{}
+
 	for _, tc := range testCases {
 		test.Run(tc.testName, func(t *testing.T) {
 			// Arrange
-			decoder := NewDecoder(bytes.NewReader(tc.input))
+			reader := bytes.NewReader(tc.input)
 
 			// Act
-			result, err := decoder.Decode()
+			result, err := decoder.Decode(reader)
 
 			// Assert
 			if !errors.Is(err, tc.expectedErr) {

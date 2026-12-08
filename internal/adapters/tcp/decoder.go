@@ -7,9 +7,7 @@ import (
 )
 
 // Decoder читает фреймы протокола из io.Reader.
-type Decoder struct {
-	reader io.Reader
-}
+type Decoder struct{}
 
 // Ошибки, которые возвращает Decoder при разборе фрейма.
 var (
@@ -22,21 +20,14 @@ var (
 	ErrInvalidFieldSize     = errors.New("invalid header field size")
 )
 
-// NewDecoder создаёт Decoder, который читает из r.
-func NewDecoder(r io.Reader) *Decoder {
-	return &Decoder{
-		reader: r,
-	}
-}
-
 // Decode читает из потока один фрейм целиком и разбирает его.
-func (d *Decoder) Decode() (Frame, error) {
-	frameType, length, err := d.readFixedHeader()
+func (d *Decoder) Decode(reader io.Reader) (Frame, error) {
+	frameType, length, err := d.readFixedHeader(reader)
 	if err != nil {
 		return Frame{}, err
 	}
 
-	headerBytes, payload, err := d.readBody(length)
+	headerBytes, payload, err := d.readBody(reader, length)
 	if err != nil {
 		return Frame{}, err
 	}
@@ -55,10 +46,10 @@ func (d *Decoder) Decode() (Frame, error) {
 
 // readFixedHeader читает 8 байт фиксированного заголовка,
 // проверяет Magic и Version и возвращает Type и Length.
-func (d *Decoder) readFixedHeader() (uint8, uint32, error) {
+func (d Decoder) readFixedHeader(reader io.Reader) (uint8, uint32, error) {
 	buffer := make([]byte, fixedHeaderSize)
 
-	_, err := io.ReadFull(d.reader, buffer)
+	_, err := io.ReadFull(reader, buffer)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -80,7 +71,7 @@ func (d *Decoder) readFixedHeader() (uint8, uint32, error) {
 }
 
 // readBody проверяет Length, читает тело и делит его на Header и Payload.
-func (d *Decoder) readBody(length uint32) ([]byte, []byte, error) {
+func (d Decoder) readBody(reader io.Reader, length uint32) ([]byte, []byte, error) {
 	if length < minLength {
 		return nil, nil, ErrLengthTooSmall
 	}
@@ -90,7 +81,7 @@ func (d *Decoder) readBody(length uint32) ([]byte, []byte, error) {
 
 	body := make([]byte, length)
 
-	_, err := io.ReadFull(d.reader, body)
+	_, err := io.ReadFull(reader, body)
 	if err != nil {
 		return nil, nil, err
 	}
