@@ -31,7 +31,7 @@ func NewSession(id SessionID, decoder transport.Decoder, encoder transport.Encod
 		encoder:         encoder,
 		handler:         handler,
 		readWriteCloser: readWriteCloser,
-		responces:       make(chan responses.Response, 20), // [todo] сделать конфигурируемым параметром? что делать при переполнении очереди из-за медленной рассылки?
+		responces:       make(chan responses.Response, 20), // [todo] сделать конфигурируемым параметром? что делать при переполнении очереди из-за медленной рассылки? сейчас закрытие
 		done:            make(chan struct{}),
 	}
 }
@@ -45,7 +45,7 @@ func (session *Session) Done() <-chan struct{} { return session.done }
 // Write пишет ответы.
 func (session *Session) Write(response responses.Response) {
 	select {
-	case session.responces <- response: // [todo] что делать при переполнении буфера? пока сделал закрытие
+	case session.responces <- response:
 		return
 	case <-session.done:
 		return

@@ -52,7 +52,7 @@ func (server *Server) Run() error {
 func (server *Server) Stop() error {
 	err := server.listener.Close()
 	server.sessionManager.CloseAll()
-	return err // [todo] норм ли? прост при ошибке всё равно надо все соединения закрыть будто хз. Поэтому берётся ошибка из самого начала вообще
+	return err
 }
 
 func (server *Server) runSession(conn io.ReadWriteCloser) {

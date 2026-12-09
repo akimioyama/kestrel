@@ -36,6 +36,11 @@ func (manager *SessionManager) AddSession(session *Session) {
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
 
+	if manager.isClosed {
+		session.Close()
+		return
+	}
+
 	manager.sessions[session.ID()] = session
 	go manager.runCleaner(session)
 
@@ -97,18 +102,16 @@ func (manager *SessionManager) CloseAll() {
 }
 
 func (manager *SessionManager) runCleaner(session *Session) {
-	for {
-		<-session.Done()
-		sessionID := session.ID()
+	<-session.Done()
+	sessionID := session.ID()
 
-		manager.mu.Lock()
+	manager.mu.Lock()
 
-		delete(manager.sessions, sessionID)
-		for topic := range manager.sessionSubscriptions[sessionID] {
-			delete(manager.topicSubscribers[topic], sessionID)
-		}
-		delete(manager.sessionSubscriptions, sessionID)
-
-		manager.mu.Unlock()
+	delete(manager.sessions, sessionID)
+	for topic := range manager.sessionSubscriptions[sessionID] {
+		delete(manager.topicSubscribers[topic], sessionID)
 	}
+	delete(manager.sessionSubscriptions, sessionID)
+
+	manager.mu.Unlock()
 }
