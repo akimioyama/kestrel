@@ -46,8 +46,8 @@ func (m *Mapper) ToDomain(frame Frame) (requests.Request, error) {
 }
 
 // ToTransport превращает доменный ответ во фрейм для отправки клиенту.
-func (m *Mapper) ToTransport(respons responses.Response) (Frame, error) {
-	switch r := respons.(type) {
+func (m *Mapper) ToTransport(response responses.Response) (Frame, error) {
+	switch r := response.(type) {
 	case responses.Failure:
 		correlationID := uint64(r.CorrelationID)
 		return Frame{
