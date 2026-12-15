@@ -46,10 +46,10 @@ func (d *Decoder) Decode(reader io.Reader) (Frame, error) {
 
 // readFixedHeader читает 8 байт фиксированного заголовка,
 // проверяет Magic и Version и возвращает Type и Length.
-func (d Decoder) readFixedHeader(reader io.Reader) (uint8, uint32, error) {
+func (d Decoder) readFixedHeader(reader io.Reader) (messageType uint8, length uint32, err error) {
 	buffer := make([]byte, fixedHeaderSize)
 
-	_, err := io.ReadFull(reader, buffer)
+	_, err = io.ReadFull(reader, buffer)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -65,13 +65,13 @@ func (d Decoder) readFixedHeader(reader io.Reader) (uint8, uint32, error) {
 	}
 
 	frameType := buffer[3]
-	length := binary.BigEndian.Uint32(buffer[4:8])
+	length = binary.BigEndian.Uint32(buffer[4:8])
 
 	return frameType, length, nil
 }
 
 // readBody проверяет Length, читает тело и делит его на Header и Payload.
-func (d Decoder) readBody(reader io.Reader, length uint32) ([]byte, []byte, error) {
+func (d Decoder) readBody(reader io.Reader, length uint32) (header []byte, payload []byte, err error) {
 	if length < minLength {
 		return nil, nil, ErrLengthTooSmall
 	}
@@ -81,7 +81,7 @@ func (d Decoder) readBody(reader io.Reader, length uint32) ([]byte, []byte, erro
 
 	body := make([]byte, length)
 
-	_, err := io.ReadFull(reader, body)
+	_, err = io.ReadFull(reader, body)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -98,7 +98,7 @@ func (d Decoder) readBody(reader io.Reader, length uint32) ([]byte, []byte, erro
 	// Тело: [ HeaderLength (4 байта) | Header (headerLength байт) | Payload (остаток) ]
 	headerEnd := headerLengthSize + headerLength
 	headerBytes := body[headerLengthSize:headerEnd]
-	payload := body[headerEnd:]
+	payload = body[headerEnd:]
 
 	return headerBytes, payload, nil
 }
