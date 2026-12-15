@@ -114,7 +114,7 @@ func parseHeader(data []byte) (Header, error) {
 		}
 
 		fieldID := data[0]
-		fieldLength := int(binary.BigEndian.Uint16(data[1:3]))
+		fieldLength := int(binary.BigEndian.Uint16(data[1:fieldPrefixSize]))
 		data = data[fieldPrefixSize:]
 
 		if len(data) < fieldLength {
