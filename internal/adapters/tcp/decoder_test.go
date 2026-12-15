@@ -68,6 +68,27 @@ func TestDecoder(test *testing.T) {
 				Payload: []byte{},
 			},
 		},
+		// Payload не меняется: декодер просто копирует его в Frame.Payload, не проверяя содержимое.
+		{
+			"Can decode without changing payload",
+			buildFrame(
+				test,
+				frameType,
+				buildHeader(
+					topicField("orders"),
+					correlationIDField(42)),
+				[]byte("payload"),
+			),
+			nil,
+			Frame{
+				Type: frameType,
+				Header: Header{
+					Topic:         new("orders"),
+					CorrelationID: new(uint64(42)),
+				},
+				Payload: []byte("payload"),
+			},
+		},
 
 		// Ошибки фикс. заголовка
 		{
