@@ -3,12 +3,10 @@ package tcp
 import (
 	"bytes"
 	"encoding/binary"
-	"testing"
 )
 
 // buildFrame собирает валидный фрейм целиком: фикс. заголовок + тело.
-func buildFrame(t *testing.T, frameType uint8, header, payload []byte) []byte {
-	t.Helper()
+func buildFrame(frameType uint8, header, payload []byte) []byte {
 	var buf bytes.Buffer
 
 	// Фикс. заголовок: Magic (2) + Version (1) + Type (1) + Length (4).

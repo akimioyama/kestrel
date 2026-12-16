@@ -29,7 +29,6 @@ func TestDecoder(test *testing.T) {
 	// Сам он не тестируется. От него отрезаем хвост и получаем поток,
 	// оборванный посреди фрейма — как будто соединение закрылось.
 	validFrame := buildFrame(
-		test,
 		frameType,
 		buildHeader(
 			topicField("orders")),
@@ -51,7 +50,6 @@ func TestDecoder(test *testing.T) {
 		{
 			"Can decode successfully",
 			buildFrame(
-				test,
 				frameType,
 				buildHeader(
 					topicField("orders"),
@@ -72,7 +70,6 @@ func TestDecoder(test *testing.T) {
 		{
 			"Can decode without changing payload",
 			buildFrame(
-				test,
 				frameType,
 				buildHeader(
 					topicField("orders"),
@@ -166,7 +163,6 @@ func TestDecoder(test *testing.T) {
 		{
 			"Can not decode if header length is greater than max header length",
 			buildFrame(
-				test,
 				frameType,
 				make([]byte, maxHeaderLength+1),
 				nil),
@@ -191,7 +187,6 @@ func TestDecoder(test *testing.T) {
 			"Can not decode if header field prefix is truncated",
 			// После целого поля Topic идут 2 байта вместо 3-байтового префикса.
 			buildFrame(
-				test,
 				frameType,
 				buildHeader(
 					topicField("orders"),
@@ -205,7 +200,6 @@ func TestDecoder(test *testing.T) {
 			// Header — только битое поле. Значению нужно 10 байт, а их 6,
 			// и дальше в потоке ничего нет.
 			buildFrame(
-				test,
 				frameType,
 				overrunTopicField,
 				nil),
@@ -218,7 +212,6 @@ func TestDecoder(test *testing.T) {
 			// хватает: 6 + 4 = ровно 10. Но последние 4 — это уже Payload,
 			// а значение поля не может выходить за границу Header.
 			buildFrame(
-				test,
 				frameType,
 				overrunTopicField,
 				[]byte("1234")),
@@ -228,7 +221,6 @@ func TestDecoder(test *testing.T) {
 		{
 			"Can not decode if correlation id is shorter than 8 bytes",
 			buildFrame(
-				test,
 				frameType,
 				buildHeader(
 					buildField(
@@ -242,7 +234,6 @@ func TestDecoder(test *testing.T) {
 		{
 			"Can not decode if correlation id is longer than 8 bytes",
 			buildFrame(
-				test,
 				frameType,
 				buildHeader(
 					buildField(

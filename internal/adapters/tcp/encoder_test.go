@@ -26,7 +26,6 @@ func TestEncoder(test *testing.T) {
 			Frame{Type: frameType},
 			nil,
 			buildFrame(
-				test,
 				frameType,
 				nil,
 				nil),
@@ -39,7 +38,6 @@ func TestEncoder(test *testing.T) {
 			},
 			nil,
 			buildFrame(
-				test,
 				frameType,
 				buildHeader(
 					correlationIDField(123)),
@@ -57,7 +55,6 @@ func TestEncoder(test *testing.T) {
 			},
 			nil,
 			buildFrame(
-				test,
 				frameType,
 				// Поля в том же порядке, в котором их пишет Encoder.
 				buildHeader(
@@ -82,7 +79,6 @@ func TestEncoder(test *testing.T) {
 			},
 			nil,
 			buildFrame(
-				test,
 				frameType,
 				buildHeader(
 					correlationIDField(123),
