@@ -2,34 +2,35 @@ package tcp
 
 import (
 	"io"
-	"kestrel/internal/tcp/ports"
-	"kestrel/internal/tcp/transport"
 	"net"
 )
 
 // Server - обработчик подключений.
 type Server struct {
 	listener           net.Listener
-	decoder            transport.Decoder
-	encoder            transport.Encoder
-	handler            ports.Handler
-	sessionIDGenerator ports.IDGenerator
+	decoder            Decoder
+	encoder            Encoder
+	mapper             Mapper
+	handler            Handler
+	sessionIDGenerator IDGenerator
 	sessionManager     *SessionManager
 }
 
 // NewServer создаёт новый NewServer.
 func NewServer(
 	listener net.Listener,
-	decoder transport.Decoder,
-	encoder transport.Encoder,
-	handler ports.Handler,
-	sessionIDGenerator ports.IDGenerator,
+	decoder Decoder,
+	encoder Encoder,
+	mapper Mapper,
+	handler Handler,
+	sessionIDGenerator IDGenerator,
 	sessionManager *SessionManager,
 ) Server {
 	return Server{
 		listener:           listener,
 		decoder:            decoder,
 		encoder:            encoder,
+		mapper:             mapper,
 		handler:            handler,
 		sessionIDGenerator: sessionIDGenerator,
 		sessionManager:     sessionManager,
@@ -57,6 +58,6 @@ func (server *Server) Stop() error {
 
 func (server *Server) runSession(conn io.ReadWriteCloser) {
 	sessionID := SessionID(server.sessionIDGenerator.NextID())
-	session := NewSession(sessionID, server.decoder, server.encoder, server.handler, conn)
+	session := NewSession(sessionID, server.decoder, server.encoder, server.mapper, server.handler, conn)
 	server.sessionManager.AddSession(session)
 }

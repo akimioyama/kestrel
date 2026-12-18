@@ -1,4 +1,4 @@
-package tcp
+package protocol
 
 import (
 	"errors"
@@ -66,5 +66,34 @@ func (m *Mapper) ToTransport(response responses.Response) (Frame, error) {
 	// новые case ответы далее по ходу добавления
 	default:
 		return Frame{}, ErrUnknownResponseType
+	}
+}
+
+// ToFailure превращает ошибку ToDomain в ответ клиенту.
+// Без CorrelationID клиент не сможет сопоставить ответ с запросом,
+// поэтому в этом случае возвращает false: ответ некому адресовать.
+func (m *Mapper) ToFailure(frame Frame, err error) (responses.Failure, bool) {
+	if frame.Header.CorrelationID == nil {
+		return responses.Failure{}, false
+	}
+
+	failure := responses.NewFailure(
+		messages.CorrelationID(*frame.Header.CorrelationID),
+		failureCode(err),
+		err.Error(),
+	)
+
+	return failure, true
+}
+
+// failureCode подбирает код ошибки протокола по ошибке ToDomain.
+func failureCode(err error) responses.ErrorCode {
+	switch {
+	case errors.Is(err, ErrUnknownRequestType):
+		return responses.CodeUnknownType
+	case errors.Is(err, topics.ErrInvalidTopicName):
+		return responses.CodeInvalidTopicName
+	default:
+		return responses.CodeInvalidHeader // не хватает поля или оно некорректное
 	}
 }

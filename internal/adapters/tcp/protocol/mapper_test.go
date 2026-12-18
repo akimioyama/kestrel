@@ -1,4 +1,4 @@
-package tcp
+package protocol
 
 import (
 	"errors"
@@ -22,6 +22,14 @@ type mapperToTransportTestCase struct {
 	input    responses.Response
 	error    error
 	expected Frame
+}
+
+type mapperToFailureTestCase struct {
+	testName   string
+	frame      Frame
+	err        error
+	expectedOk bool
+	expected   responses.Failure
 }
 
 type fakeResponse struct {
@@ -174,6 +182,62 @@ func TestToTransport(test *testing.T) {
 			}
 			if !reflect.DeepEqual(result, tc.expected) {
 				t.Errorf("ToTransport(%+v) = %+v, expected %+v", tc.input, result, tc.expected)
+			}
+		})
+	}
+}
+
+func TestToFailure(test *testing.T) {
+	withCorrelationID := Frame{Header: Header{CorrelationID: new(uint64(123))}}
+
+	testCases := []mapperToFailureTestCase{
+		// Ответ некому адресовать
+		{
+			"Can not map to failure if correlation id is null",
+			Frame{},
+			ErrUnknownRequestType,
+			false,
+			responses.Failure{},
+		},
+
+		// Код ошибки подбирается по причине
+		{
+			"Can map unknown type to failure",
+			withCorrelationID,
+			ErrUnknownRequestType,
+			true,
+			responses.NewFailure(123, responses.CodeUnknownType, ErrUnknownRequestType.Error()),
+		},
+		{
+			"Can map invalid topic name to failure",
+			withCorrelationID,
+			topics.ErrInvalidTopicName,
+			true,
+			responses.NewFailure(123, responses.CodeInvalidTopicName, topics.ErrInvalidTopicName.Error()),
+		},
+		{
+			"Can map missing topic to failure",
+			withCorrelationID,
+			ErrNotFoundTopic,
+			true,
+			responses.NewFailure(123, responses.CodeInvalidHeader, ErrNotFoundTopic.Error()),
+		},
+	}
+
+	for _, tc := range testCases {
+		test.Run(tc.testName, func(t *testing.T) {
+			// Arrange
+			mapper := Mapper{}
+
+			// Act
+			result, ok := mapper.ToFailure(tc.frame, tc.err)
+
+			// Assert
+			if ok != tc.expectedOk {
+				t.Errorf("ToFailure(%+v, %v) ok = %v, expected %v", tc.frame, tc.err, ok, tc.expectedOk)
+			}
+			if result != tc.expected {
+				t.Errorf("ToFailure(%+v, %v) = %+v, expected %+v", tc.frame, tc.err, result, tc.expected)
 			}
 		})
 	}

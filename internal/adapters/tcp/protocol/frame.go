@@ -1,4 +1,4 @@
-package tcp
+package protocol
 
 // Frame — один фрейм протокола: тип операции, поля Header и Payload.
 type Frame struct {

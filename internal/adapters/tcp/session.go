@@ -3,8 +3,6 @@ package tcp
 import (
 	"io"
 	"kestrel/internal/core/broker/models/messages/responses"
-	"kestrel/internal/tcp/ports"
-	"kestrel/internal/tcp/transport"
 	"sync"
 )
 
@@ -14,9 +12,10 @@ type SessionID uint64
 // Session - сессия работы с подключением.
 type Session struct {
 	id              SessionID
-	decoder         transport.Decoder
-	encoder         transport.Encoder
-	handler         ports.Handler
+	decoder         Decoder
+	encoder         Encoder
+	mapper          Mapper
+	handler         Handler
 	readWriteCloser io.ReadWriteCloser
 	responces       chan responses.Response
 	done            chan struct{}
@@ -24,11 +23,12 @@ type Session struct {
 }
 
 // NewSession создаёт новую Session.
-func NewSession(id SessionID, decoder transport.Decoder, encoder transport.Encoder, handler ports.Handler, readWriteCloser io.ReadWriteCloser) *Session {
+func NewSession(id SessionID, decoder Decoder, encoder Encoder, mapper Mapper, handler Handler, readWriteCloser io.ReadWriteCloser) *Session {
 	return &Session{
 		id:              id,
 		decoder:         decoder,
 		encoder:         encoder,
+		mapper:          mapper,
 		handler:         handler,
 		readWriteCloser: readWriteCloser,
 		responces:       make(chan responses.Response, 20), // [todo] сделать конфигурируемым параметром? что делать при переполнении очереди из-за медленной рассылки? сейчас закрытие
@@ -72,14 +72,32 @@ func (session *Session) Run() {
 
 func (session *Session) runReader() {
 	for {
-		reqest, err := session.decoder.Decode(session.readWriteCloser)
+		frame, err := session.decoder.Decode(session.readWriteCloser)
 
 		if err != nil {
+			// Поток повреждён или закрыт: где начинается следующий фрейм, неизвестно.
 			session.Close()
 			return
 		}
 
-		response := session.handler.Handle(reqest)
+		var response responses.Response
+
+		request, err := session.mapper.ToDomain(frame)
+
+		if err == nil {
+			response = session.handler.Handle(request)
+		} else {
+			// Фрейм прочитан целиком, но запрос некорректный: поток цел, отвечаем ошибкой.
+			failure, ok := session.mapper.ToFailure(frame, err)
+
+			if !ok {
+				session.Close()
+				return
+			}
+
+			response = failure
+		}
+
 		select {
 		case <-session.done:
 			return
@@ -97,7 +115,14 @@ func (session *Session) runWriter() {
 		case response = <-session.responces: // основная ветка выполнения, продолжаем цикл
 		}
 
-		encodedResponce, err := session.encoder.Encode(response)
+		frame, err := session.mapper.ToTransport(response)
+
+		if err != nil {
+			session.Close()
+			return
+		}
+
+		encodedResponce, err := session.encoder.Encode(frame)
 
 		if err != nil {
 			session.Close()
