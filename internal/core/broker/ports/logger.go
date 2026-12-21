@@ -14,4 +14,7 @@ type Logger interface {
 
 	// Error пишет лог уровня ERROR.
 	Error(msg string, keysAndValues ...any)
+
+	// Scope создаёт новый логгер с дополнительными ключами и значениями.
+	Scope(keysAndValues ...any) Logger
 }
