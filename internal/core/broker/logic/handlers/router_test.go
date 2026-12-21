@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"kestrel/internal/core/broker/models/messages"
 	"kestrel/internal/core/broker/models/messages/requests"
 	"kestrel/internal/core/broker/models/messages/responses"
@@ -13,7 +14,7 @@ type mockHandler struct {
 	response responses.Response // ответ на запрос
 }
 
-func (h *mockHandler) Handle(request requests.Request) responses.Response {
+func (h *mockHandler) Handle(ctx context.Context, request requests.Request) responses.Response {
 	h.handled = append(h.handled, request)
 	return h.response
 }
@@ -35,7 +36,7 @@ func TestHandleRegistredMessageType(test *testing.T) {
 		messages.TypeCreateTopicOk: otherHandler})
 
 	// Act
-	response := router.Handle(request)
+	response := router.Handle(context.Background(), request)
 
 	// Assert
 	if response != expectedResponse {
@@ -84,5 +85,5 @@ func TestDoNotHandleRegistredMessageType(test *testing.T) {
 	}()
 
 	// Act
-	router.Handle(request)
+	router.Handle(context.Background(), request)
 }

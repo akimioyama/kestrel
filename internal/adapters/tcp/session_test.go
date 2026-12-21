@@ -1,8 +1,10 @@
 package tcp
 
 import (
+	"context"
 	"errors"
 	"io"
+	"kestrel/internal/adapters/logging"
 	"kestrel/internal/adapters/tcp/protocol"
 	"kestrel/internal/core/broker/models/messages"
 	"kestrel/internal/core/broker/models/messages/requests"
@@ -11,6 +13,8 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+
+	"go.uber.org/zap"
 )
 
 type decodeResult struct {
@@ -115,7 +119,7 @@ type mockHandler struct { // копирка с router_test, но мало ли �
 	response responses.Response // ответ на запрос
 }
 
-func (h *mockHandler) Handle(request requests.Request) responses.Response {
+func (h *mockHandler) Handle(ctx context.Context, request requests.Request) responses.Response {
 	h.handled = append(h.handled, request)
 	return h.response
 }
@@ -140,7 +144,7 @@ func TestHandleRequest(test *testing.T) {
 	handler := &mockHandler{response: response}
 	conn := &mockConn{error: nil, writen: make(chan struct{})}
 
-	session := NewSession(SessionID(1), decoder, encoder, mapper, handler, conn)
+	session := NewSession(SessionID(1), decoder, encoder, mapper, handler, conn, logging.NewZapLogger(zap.NewNop()))
 
 	// Act
 	session.Run()
@@ -221,7 +225,7 @@ func TestInvalidRequestRespondsFailure(test *testing.T) {
 	handler := &mockHandler{}
 	conn := &mockConn{error: nil, writen: make(chan struct{})}
 
-	session := NewSession(SessionID(1), decoder, encoder, mapper, handler, conn)
+	session := NewSession(SessionID(1), decoder, encoder, mapper, handler, conn, logging.NewZapLogger(zap.NewNop()))
 
 	// Act
 	session.Run()
@@ -274,7 +278,7 @@ func TestInvalidRequestWithoutRecipientClosesSession(test *testing.T) {
 	handler := &mockHandler{}
 	conn := &mockConn{error: nil, writen: make(chan struct{})}
 
-	session := NewSession(SessionID(1), decoder, encoder, mapper, handler, conn)
+	session := NewSession(SessionID(1), decoder, encoder, mapper, handler, conn, logging.NewZapLogger(zap.NewNop()))
 
 	// Act
 	session.Run()
@@ -309,7 +313,7 @@ func TestDecodeErrorClosesSession(test *testing.T) {
 	handler := &mockHandler{}
 	conn := &mockConn{error: nil, writen: make(chan struct{})}
 
-	session := NewSession(SessionID(1), decoder, encoder, mapper, handler, conn)
+	session := NewSession(SessionID(1), decoder, encoder, mapper, handler, conn, logging.NewZapLogger(zap.NewNop()))
 
 	// Act
 	session.Run()

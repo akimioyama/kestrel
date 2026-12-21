@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -25,21 +26,31 @@ func NewCreateTopicHandler(idGenerator ports.IDGenerator, repository ports.Topic
 }
 
 // Handle создаёт топик и сохраняет его в репозиторий.
-func (handler *CreateTopicHandler) Handle(request requests.Request) responses.Response {
-
+func (handler *CreateTopicHandler) Handle(ctx context.Context, request requests.Request) responses.Response {
 	createTopicRequest, ok := request.(requests.CreateTopic)
+	logger := ports.LoggerFrom(ctx)
 
 	if !ok {
+		logger.Error("CreateTopicHandler: unexpected request type", "requestType", fmt.Sprintf("%T", request))
 		panic(
 			fmt.Sprintf(
 				"CreateTopicHandler: unexpected request type %T",
 				request))
 	}
 
+	return handler.handleCore(logger, createTopicRequest)
+}
+
+func (handler *CreateTopicHandler) handleCore(logger ports.Logger, request requests.CreateTopic) responses.Response {
+	scopeLogger := logger.Scope("correlationID", request.CorrelationID)
+
 	newTopic := topics.NewTopic(
 		topics.TopicID(handler.idGenerator.NextID()),
-		createTopicRequest.TopicName,
+		request.TopicName,
 	)
+	scopeLogger = scopeLogger.Scope("topicID", newTopic.ID, "topicName", newTopic.Name)
+	scopeLogger.Debug("Create new topic")
+
 	err := handler.repository.Add(newTopic)
 
 	if err != nil {
@@ -48,16 +59,20 @@ func (handler *CreateTopicHandler) Handle(request requests.Request) responses.Re
 		code := responses.CodeInternal
 
 		if errors.Is(err, ports.ErrTopicAlreadyExists) {
+			scopeLogger.Warn("Topic already exists")
 			code = responses.CodeTopicExists
+		} else {
+			scopeLogger.Error("Failed to add topic", "error", err)
 		}
 
 		return responses.NewFailure(
-			createTopicRequest.CorrelationID,
+			request.CorrelationID,
 			code,
 			fmt.Sprintf("failed to add topic: %v", err))
 	}
 
+	scopeLogger.Info("Topic created successfully")
 	return responses.CreateTopicOK{
-		CorrelationID: createTopicRequest.CorrelationID,
+		CorrelationID: request.CorrelationID,
 	}
 }

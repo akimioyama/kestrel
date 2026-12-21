@@ -1,6 +1,7 @@
 package tcp
 
 import (
+	"context"
 	"io"
 	"kestrel/internal/adapters/tcp/protocol"
 	"kestrel/internal/core/broker/models/messages/requests"
@@ -34,8 +35,8 @@ type Mapper interface {
 
 // Handler - обработчик запросов.
 type Handler interface {
-	// Handle обрабатывает запросы.
-	Handle(request requests.Request) responses.Response
+	// Handle обрабатывает запросы. В ctx лежит логгер сессии (ports.WithLogger).
+	Handle(ctx context.Context, request requests.Request) responses.Response
 }
 
 // IDGenerator выдаёт уникальные идентификаторы.
