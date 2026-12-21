@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"kestrel/internal/core/broker/models/messages"
@@ -84,7 +85,7 @@ func TestCreateTopicHandlerHandle(test *testing.T) {
 			expectedTopic := topics.Topic{ID: topics.TopicID(42), Name: request.TopicName}
 
 			// Act
-			response := handler.Handle(request)
+			response := handler.Handle(context.Background(), request)
 
 			// Assert
 			if response != tc.expectedResponse {
